@@ -4,8 +4,9 @@ const config = require('../config.js');
 
 const MODEL = 'gpt-image-1';
 const IMAGE_SIZE = '1024x1024';
+const IMAGE_OPTION_NAMES = ['image', 'image2', 'image3', 'image4'];
 
-async function fetchImageAsFile(url) {
+async function fetchImageAsFile(url, filename) {
     const response = await fetch(url);
 
     if (!response.ok) {
@@ -19,8 +20,9 @@ async function fetchImageAsFile(url) {
             ? 'webp'
             : 'png';
     const buffer = Buffer.from(await response.arrayBuffer());
+    const name = filename || `image.${extension}`;
 
-    return toFile(buffer, `image.${extension}`, { type: contentType });
+    return toFile(buffer, name, { type: contentType });
 }
 
 function getGeneratedImageBuffer(imageData) {
@@ -29,6 +31,12 @@ function getGeneratedImageBuffer(imageData) {
     }
 
     throw new Error('Image API did not return image data');
+}
+
+function getImageAttachments(interaction) {
+    return IMAGE_OPTION_NAMES
+        .map(name => interaction.options.getAttachment(name))
+        .filter(Boolean);
 }
 
 module.exports = {
@@ -44,6 +52,21 @@ module.exports = {
             option
                 .setName('image')
                 .setDescription('Image to edit')
+                .setRequired(false))
+        .addAttachmentOption(option =>
+            option
+                .setName('image2')
+                .setDescription('Additional image to edit')
+                .setRequired(false))
+        .addAttachmentOption(option =>
+            option
+                .setName('image3')
+                .setDescription('Additional image to edit')
+                .setRequired(false))
+        .addAttachmentOption(option =>
+            option
+                .setName('image4')
+                .setDescription('Additional image to edit')
                 .setRequired(false)),
     async execute(interaction) {
         if (!config.OPENAI_API_KEY) {
@@ -54,25 +77,29 @@ module.exports = {
         }
 
         const prompt = interaction.options.getString('prompt');
-        const imageAttachment = interaction.options.getAttachment('image');
+        const imageAttachments = getImageAttachments(interaction);
 
-        if (!prompt && !imageAttachment) {
+        if (!prompt && imageAttachments.length === 0) {
             return interaction.reply({
                 content: 'Provide a prompt, an image attachment, or both.',
                 ephemeral: true,
             });
         }
 
-        if (imageAttachment && !prompt) {
+        if (imageAttachments.length > 0 && !prompt) {
             return interaction.reply({
                 content: 'When using an image, also provide a prompt describing how to edit it.',
                 ephemeral: true,
             });
         }
 
-        if (imageAttachment && !imageAttachment.contentType?.startsWith('image/')) {
+        const nonImage = imageAttachments.find(
+            attachment => !attachment.contentType?.startsWith('image/')
+        );
+
+        if (nonImage) {
             return interaction.reply({
-                content: 'The attachment must be an image file.',
+                content: `\`${nonImage.name}\` is not an image file.`,
                 ephemeral: true,
             });
         }
@@ -84,11 +111,16 @@ module.exports = {
         try {
             let response;
 
-            if (imageAttachment) {
-                const imageFile = await fetchImageAsFile(imageAttachment.url);
+            if (imageAttachments.length > 0) {
+                const imageFiles = await Promise.all(
+                    imageAttachments.map(attachment =>
+                        fetchImageAsFile(attachment.url, attachment.name)
+                    )
+                );
+
                 response = await openai.images.edit({
                     model: MODEL,
-                    image: imageFile,
+                    image: imageFiles.length === 1 ? imageFiles[0] : imageFiles,
                     prompt,
                     size: IMAGE_SIZE,
                     n: 1,
@@ -110,8 +142,8 @@ module.exports = {
 
             const imageBuffer = getGeneratedImageBuffer(generatedImage);
             const attachment = new AttachmentBuilder(imageBuffer, { name: 'generated.png' });
-            const content = imageAttachment
-                ? `Prompt: ${prompt}\nSource: ${imageAttachment.name}`
+            const content = imageAttachments.length > 0
+                ? `Prompt: ${prompt}\nSource: ${imageAttachments.map(file => file.name).join(', ')}`
                 : `Prompt: ${prompt}`;
 
             await interaction.editReply({
