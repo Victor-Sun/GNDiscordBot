@@ -22,6 +22,12 @@ const queues = new Map();
 // Volume in percent for servers that changed it. Goes back to the default when the bot restarts.
 const volumes = new Map();
 
+// Loudness isn't heard linearly: 10% of the full signal still sounds fairly loud.
+// Cubing makes the percentage match what people hear, like volume sliders usually do.
+function toGain(percent) {
+    return (percent / 100) ** 3;
+}
+
 class MusicQueue {
     constructor(voiceChannel, textChannel) {
         this.guild = voiceChannel.guild;
@@ -37,8 +43,14 @@ class MusicQueue {
         this.panelUpdates = Promise.resolve();
         this.panelUpdateWaiting = false;
 
+        this.startWaiters = [];
+
         this.player = createAudioPlayer();
         this.player.on('error', err => console.error('Music player error:', err));
+        this.player.on(AudioPlayerStatus.Playing, () => {
+            this.updatePanel();
+            this.releaseStartWaiters();
+        });
         this.player.on(AudioPlayerStatus.Idle, () => this.playNext());
 
         this.connection = joinVoiceChannel({
@@ -82,9 +94,11 @@ class MusicQueue {
         if (this.stopped) return;
         this.audio?.stop();
         this.audio = null;
+        this.resource = null;
 
         const track = this.tracks.shift();
         this.current = track ?? null;
+        this.releaseStartWaiters();
         if (!track) return this.stop();
 
         try {
@@ -95,17 +109,36 @@ class MusicQueue {
 
             this.audio = audio;
             audio.done.then(error => {
-                if (error) this.send(`Couldn't finish playing ${describeTrack(track)}: ${error}`);
+                if (error) this.send(`Couldn't play all of ${describeTrack(track)}: ${error}`);
             });
+            if (!await audio.started) {
+                // Wait for the error message above before moving on
+                await audio.done;
+                if (!this.stopped && this.current === track) this.playNext();
+                return;
+            }
+            if (this.stopped || this.current !== track) return;
+
             this.resource = createAudioResource(audio.stream, { inputType: StreamType.Raw, inlineVolume: true });
             this.resource.encoder.setBitrate(BITRATE);
-            this.resource.volume.setVolume(this.volume / 100);
+            this.resource.volume.setVolume(toGain(this.volume));
             this.player.play(this.resource);
-            this.updatePanel();
         } catch (err) {
             console.error(`Failed to play ${track.url}:`, err);
             if (!this.stopped && this.current === track) this.playNext();
         }
+    }
+
+    // Waits until a track that was just added is heard. Returns false if it failed or was skipped.
+    async waitForStart(track) {
+        if (this.current === track && this.player.state.status !== AudioPlayerStatus.Playing) {
+            await new Promise(resolve => this.startWaiters.push(resolve));
+        }
+        return this.current === track;
+    }
+
+    releaseStartWaiters() {
+        for (const resolve of this.startWaiters.splice(0)) resolve();
     }
 
     skip() {
@@ -135,7 +168,7 @@ class MusicQueue {
     setVolume(percent) {
         const volume = Math.min(100, Math.max(0, percent));
         volumes.set(this.guild.id, volume);
-        this.resource?.volume.setVolume(volume / 100);
+        this.resource?.volume.setVolume(toGain(volume));
         this.updatePanel();
     }
 
@@ -145,8 +178,10 @@ class MusicQueue {
         if (queues.get(this.guild.id) === this) queues.delete(this.guild.id);
         this.tracks = [];
         this.current = null;
+        this.releaseStartWaiters();
         this.audio?.stop();
         this.audio = null;
+        this.resource = null;
         this.updatePanel();
         this.player.stop(true);
         if (this.connection.state.status !== VoiceConnectionStatus.Destroyed) {
@@ -172,7 +207,7 @@ class MusicQueue {
     }
 
     async renderPanel() {
-        const track = this.audio ? this.current : null;
+        const track = this.resource ? this.current : null;
 
         // Each song gets a new message, so the controls stay near the bottom of the chat
         if (this.panel && this.panel.track !== track) {
@@ -213,7 +248,8 @@ function getControlError(interaction) {
     return null;
 }
 
-// Plays a track in a voice channel, or adds it to what's already playing there
+// Plays a track in a voice channel, or adds it to what's already playing there.
+// Returns 'playing' once it's heard, 'queued' if it has to wait, or 'failed' if it didn't start.
 async function playTrack(voiceChannel, textChannel, track) {
     let queue = queues.get(voiceChannel.guild.id);
     if (!queue) {
@@ -230,7 +266,8 @@ async function playTrack(voiceChannel, textChannel, track) {
         console.error('Failed to join the voice channel:', err);
         throw new MusicError('Couldn\'t connect to your voice channel.');
     }
-    return startsNow;
+    if (!startsNow) return 'queued';
+    return await queue.waitForStart(track) ? 'playing' : 'failed';
 }
 
 module.exports = { getControlError, getQueue, getQueueChannelId, playTrack };

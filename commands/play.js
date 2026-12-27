@@ -2,6 +2,7 @@ const { SlashCommandBuilder, ChannelType, PermissionFlagsBits } = require('disco
 const BotSettings = require('../models/BotSettings');
 const { describeTrack } = require('../helpers/musicPanel');
 const { getQueue, getQueueChannelId, playTrack } = require('../helpers/musicQueue');
+const { startLoadingBar } = require('../helpers/loadingBar');
 const { MusicError, findTrack } = require('../helpers/ytDlp');
 const { messages, commandName } = require('../strings');
 
@@ -40,16 +41,21 @@ module.exports = {
         }
 
         await interaction.deferReply();
+        const loadingBar = startLoadingBar(interaction);
 
         try {
             const track = await findTrack(interaction.options.getString('song'));
             track.requestedBy = interaction.user.id;
-            const startsNow = await playTrack(channel, interaction.channel, track);
+            loadingBar.setStep('load');
+            const result = await playTrack(channel, interaction.channel, track);
+            await loadingBar.stop();
+            const text = { playing: 'Playing', queued: 'Added to the queue:', failed: 'Didn\'t get to play' }[result];
             return await interaction.editReply({
-                content: `${startsNow ? 'Playing' : 'Added to the queue:'} ${describeTrack(track)}`,
+                content: `${text} ${describeTrack(track)}`,
                 allowedMentions: { parse: [] },
             });
         } catch (err) {
+            await loadingBar.stop();
             if (!(err instanceof MusicError)) throw err;
             return interaction.editReply({ content: err.message, allowedMentions: { parse: [] } });
         }
