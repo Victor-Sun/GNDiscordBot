@@ -16,6 +16,8 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 - `/disconnectall` – Disconnects all users in all voice channels on the server.
 - `/disconnectchannel <channel>` – Disconnects all users in a specific voice channel.
 - `/randomdc` – Disconnects one random person in your voice channel, possibly you.
+- `/randomdcall` – Disconnects one random person from any voice channel on the server.
+- `/randomdcchannel <channel>` – Disconnects one random person in a specific voice channel.
 - `/spammove <user> <amount>` – Randomly moves a single user between voice channels multiple times.
 - `/spammoveall <amount>` – Randomly moves all connected users between voice channels multiple times.
 - `/spammovechannel <channel> <amount>` – Randomly moves all users in a specific voice channel multiple times.
