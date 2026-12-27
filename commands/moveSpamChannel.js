@@ -49,7 +49,7 @@ module.exports = {
 
         // With nowhere else to move users, the move loop below would never finish and would freeze the bot
         if (channelIds.length < 2) {
-            return textChannel.send('There needs to be at least two voice channels to spam move users.');
+            return textChannel.send(messages.needTwoVoiceChannels);
         }
 
         // Collect users connected to the specified voice channel only

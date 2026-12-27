@@ -34,6 +34,18 @@ module.exports = {
       return textChannel.send(messages.commandDisabled);
     }
     const channels = await interaction.member.guild.channels.fetch();
+    const channelIds = [];
+    for (const channel of channels.values()) {
+      if (channel.type === ChannelType.GuildVoice) {
+        channelIds.push(channel.id);
+      }
+    }
+
+    // With nowhere else to move users, the move loop below would never finish and would freeze the bot
+    if (channelIds.length < 2) {
+      return textChannel.send(messages.needTwoVoiceChannels);
+    }
+
     const connectedUserIds = [];
     for (const ch of channels) {
       if (ch[1].type === ChannelType.GuildVoice) {
@@ -52,13 +64,6 @@ module.exports = {
         moveAmount = 5;
       }
 
-      const channelIds = [];
-      for (const channel of channels.values()) {
-        if (channel.type === ChannelType.GuildVoice) {
-          channelIds.push(channel.id);
-        }
-      }
-
       if (interaction.guild.members.cache.get(victimId).voice.channel) {
         let moveCount = 0;
         while (moveCount < moveAmount) {
@@ -68,12 +73,18 @@ module.exports = {
                 Math.random() * channelIds.length
               );
               if (
-                randomChannel !==
+                channelIds[randomChannel] !==
                 interaction.guild.members.cache.get(victimId).voice.channelId
               ) {
-                await interaction.guild.members.cache
-                  .get(victimId)
-                  .voice.setChannel(channelIds[randomChannel]);
+                try {
+                  await interaction.guild.members.cache
+                    .get(victimId)
+                    .voice.setChannel(channelIds[randomChannel]);
+                } catch (err) {
+                  // e.g. missing permissions, or the user left mid-move
+                  console.error(`Failed to move ${victimId}:`, err);
+                  break;
+                }
                 moveCount++;
               }
             } else {

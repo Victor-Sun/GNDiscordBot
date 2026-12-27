@@ -11,6 +11,7 @@ module.exports = {
     messages: {
         commandDisabled: "Command currently disabled",
         commandReceived: "Command received",
+        needTwoVoiceChannels: "There needs to be at least two voice channels to spam move users.",
         everyoneGivenAids: "Everyone has been given Aids! ඞ",
         permissionDenied: "You don't have permissions to run this command!",
         permissionAdded: "Permission Added",
