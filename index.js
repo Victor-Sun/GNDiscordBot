@@ -2,6 +2,7 @@ const fs = require('fs');
 const { Client, GatewayIntentBits, Collection } = require('discord.js');
 const config = require('./config.js');
 const ensureBotSettings = require('./helpers/ensureBotSettings');
+const logMoveRateLimits = require('./helpers/logMoveRateLimits');
 
 const client = new Client({
     intents: [
@@ -11,6 +12,8 @@ const client = new Client({
         GatewayIntentBits.MessageContent,
     ],
 });
+
+logMoveRateLimits(client);
 
 require('./config/Database');
 
