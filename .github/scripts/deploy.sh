@@ -39,7 +39,8 @@ main() {
   git pull --ff-only origin main
   # --no-save keeps package-lock.json unchanged, so the next pull stays clean.
   npm install --no-save --no-audit --no-fund
-  pm2 restart "$app"
+  # Hide the output: it includes the server's hostname, and Actions logs are public.
+  pm2 restart "$app" >/dev/null
 
   # A bot that crashes on startup gets a new pid from pm2, or stops.
   pid=$(app_pid "$app")
