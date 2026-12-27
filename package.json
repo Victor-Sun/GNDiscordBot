@@ -18,7 +18,9 @@
   },
   "homepage": "https://github.com/Victor-Sun/GNDiscordBot#readme",
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@putdotio/api-client": "^8.48.0",
+    "dejavu-fonts-ttf": "^2.37.3",
     "discord.js": "^14.16.3",
     "dotenv": "^16.0.0",
     "mysql2": "^3.6.0",
