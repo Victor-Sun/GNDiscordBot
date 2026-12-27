@@ -19,6 +19,8 @@ module.exports = {
                 { name: 'disconnectall', value: commandName.disconnectAll },
                 { name: 'disconnectchannel', value: commandName.disconnectChannel },
                 { name: 'disconnectuser', value: commandName.shouldBeDisconnected },
+                { name: 'randomdc', value: commandName.randomDisconnect },
+                { name: 'roast', value: commandName.roast },
             )
         )
         .addIntegerOption(option => option

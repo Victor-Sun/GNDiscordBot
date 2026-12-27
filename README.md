@@ -15,6 +15,7 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 - `/removedisconnectuser <user>` – Removes a user from the disconnect list.
 - `/disconnectall` – Disconnects all users in all voice channels on the server.
 - `/disconnectchannel <channel>` – Disconnects all users in a specific voice channel.
+- `/randomdc` – Disconnects one random person in your voice channel, possibly you.
 - `/spammove <user> <amount>` – Randomly moves a single user between voice channels multiple times.
 - `/spammoveall <amount>` – Randomly moves all connected users between voice channels multiple times.
 - `/spammovechannel <channel> <amount>` – Randomly moves all users in a specific voice channel multiple times.
@@ -37,6 +38,9 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 
 ### Put.io Integration
 - `/addtoputio <magnetlink>` – Adds a torrent magnet link to your Put.io account.
+
+### AI
+- `/roast <user> [about]` – Writes an AI roast of a user, optionally about something specific. Needs `OPENAI_API_KEY`.
 
 ### Games
 - `/rollphasmo` – Starts a Phasmophobia roulette that rolls random items using interactive buttons.
