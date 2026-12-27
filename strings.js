@@ -4,6 +4,7 @@ module.exports = {
         moveSpam: "moveSpam",
         moveSpamAll: "moveSpamAll",
         moveSpamChannel: "moveSpamChannel",
+        moveSpamSlow: "moveSpamSlow",
         disconnectAll: "disconnectAll",
         disconnectChannel: "disconnectChannel",
         shouldBeDisconnected: "shouldBeDisconnectedCommand"
