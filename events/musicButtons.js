@@ -1,6 +1,8 @@
 const { getControlError, getQueue } = require('../helpers/musicQueue');
 const { buttonIds, describeTrack } = require('../helpers/musicPanel');
 
+const VOLUME_STEP = 10;
+
 // Handles the buttons on the "Now playing" message
 async function handleButton(interaction) {
     const error = getControlError(interaction);
@@ -27,6 +29,12 @@ async function handleButton(interaction) {
                 allowedMentions: { parse: [] },
             });
         }
+        case buttonIds.volumeDown:
+            queue.setVolume(queue.volume - VOLUME_STEP);
+            return interaction.deferUpdate();
+        case buttonIds.volumeUp:
+            queue.setVolume(queue.volume + VOLUME_STEP);
+            return interaction.deferUpdate();
         case buttonIds.stop:
             queue.stop();
             return interaction.reply({

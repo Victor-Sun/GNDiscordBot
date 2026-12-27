@@ -15,7 +15,7 @@ const BIN_DIR = path.join(__dirname, '..', 'bin');
 const COOKIES_FILE = path.join(__dirname, '..', 'youtube-cookies.txt');
 const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 60 * 1000;
-// Holds about 15 minutes of encoded audio, so a slow download doesn't cause gaps
+// Holds about 15 minutes of downloaded audio, so a slow connection doesn't cause gaps
 const AUDIO_BUFFER_BYTES = 16 * 1024 * 1024;
 
 const COMMON_ARGS = [
@@ -182,7 +182,7 @@ async function findTrack(query) {
     };
 }
 
-// Streams a track from findTrack as Ogg Opus, the format Discord plays.
+// Streams a track from findTrack as raw 48 kHz stereo audio, so its volume can change while it plays.
 // `done` resolves with an error message if it failed, or null.
 async function streamTrack(track) {
     const ytDlp = await getYtDlp();
@@ -193,26 +193,27 @@ async function streamTrack(track) {
         ...COMMON_ARGS, ...cookies.args,
         '--quiet', '--load-info-json', '-', '--output', '-',
     ], { windowsHide: true });
-    const encoder = spawn(ffmpegPath, [
+    const decoder = spawn(ffmpegPath, [
         '-loglevel', 'error',
         '-i', 'pipe:0',
         '-vn',
-        '-c:a', 'libopus', '-b:a', '128k', '-ar', '48000', '-ac', '2',
-        '-f', 'ogg', 'pipe:1',
+        '-ar', '48000', '-ac', '2',
+        '-f', 's16le', 'pipe:1',
     ], { windowsHide: true });
-    const stream = new PassThrough({ highWaterMark: AUDIO_BUFFER_BYTES });
+    const buffer = new PassThrough({ highWaterMark: AUDIO_BUFFER_BYTES });
 
     let stopped = false;
     const stop = () => {
         stopped = true;
         downloader.stdout.destroy();
         downloader.kill();
-        encoder.kill();
-        stream.destroy();
+        buffer.destroy();
+        decoder.kill();
+        decoder.stdout.destroy();
     };
 
     // Pipes break when a song is skipped. Real failures show up in the exit codes.
-    for (const pipe of [downloader.stdin, downloader.stdout, encoder.stdin, encoder.stdout, stream]) {
+    for (const pipe of [downloader.stdin, downloader.stdout, buffer, decoder.stdin, decoder.stdout]) {
         pipe.on('error', () => {});
     }
 
@@ -224,17 +225,16 @@ async function streamTrack(track) {
     });
     const downloaded = finished(downloader);
     downloaded.then(cookies.cleanUp);
-    const done = Promise.all([downloaded, finished(encoder)]).then(([download, encode]) => {
-        if (stopped || (download.code === 0 && encode.code === 0)) return null;
-        console.error(`Failed to stream ${track.url}:`, download.stderr, encode.stderr);
+    const done = Promise.all([downloaded, finished(decoder)]).then(([download, decode]) => {
+        if (stopped || (download.code === 0 && decode.code === 0)) return null;
+        console.error(`Failed to stream ${track.url}:`, download.stderr, decode.stderr);
         return readError(download.stderr) ?? 'the audio could not be read';
     });
 
     downloader.stdin.end(JSON.stringify(track.info));
-    downloader.stdout.pipe(encoder.stdin);
-    encoder.stdout.pipe(stream);
+    downloader.stdout.pipe(buffer).pipe(decoder.stdin);
 
-    return { stream, stop, done };
+    return { stream: decoder.stdout, stop, done };
 }
 
 module.exports = { MusicError, getYtDlp, findTrack, streamTrack };
