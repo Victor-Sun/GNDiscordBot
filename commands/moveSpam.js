@@ -34,8 +34,8 @@ module.exports = {
             const victimId = interaction.options.getUser('user').id
             let moveAmount = interaction.options.getInteger('amount')
             
-            if (moveAmount > 15) {
-                moveAmount = 15
+            if (moveAmount > 10) {
+                moveAmount = 10
             }
     
             const channelIds = []
