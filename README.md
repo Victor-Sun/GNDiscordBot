@@ -44,3 +44,13 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 ## Notes
 - Most commands are implemented as Discord slash commands using `@discordjs/builders`.
 - Some commands require specific bot permissions (managed via `/setbotpermission`).
+
+## Deployment
+Every push to `main` runs `.github/workflows/deploy.yml`, which connects to the server over SSH, pulls `main`, installs packages and restarts the bot with pm2. You can also start it by hand from the repo's **Actions** tab. The bot's folder and pm2 id are set at the top of the workflow file.
+
+It needs these repository secrets (**Settings > Secrets and variables > Actions**):
+- `SSH_HOST` – Server address.
+- `SSH_USER` – User that runs the bot in pm2.
+- `SSH_PRIVATE_KEY` – Private half of an SSH key used only for deploys.
+- `SSH_HOST_KEY` – Server's public host key, e.g. the contents of `/etc/ssh/ssh_host_ed25519_key.pub`.
+- `SSH_PORT` – Only if the server doesn't use port 22.

@@ -1,0 +1,64 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Adds a "Run workflow" button on the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at once.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  # Where the bot lives on the server, and its id or name in `pm2 list`.
+  BOT_DIR: /home/customer/GNDiscordBot
+  PM2_APP: "0"
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update and restart the bot
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY }}
+        run: |
+          for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_HOST_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set (Settings > Secrets and variables > Actions)."
+              exit 1
+            fi
+          done
+
+          umask 077
+          key="$RUNNER_TEMP/deploy_key"
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$key"
+          # HostKeyAlias lets the secret hold just the key, without the address.
+          printf 'bot-server %s\n' "$SSH_HOST_KEY" > "$known_hosts"
+
+          ssh -i "$key" -p "$SSH_PORT" -l "$SSH_USER" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=20 \
+            -o ServerAliveInterval=15 \
+            -o StrictHostKeyChecking=yes \
+            -o HostKeyAlias=bot-server \
+            -o UserKnownHostsFile="$known_hosts" \
+            "$SSH_HOST" "bash -s -- '$BOT_DIR' '$PM2_APP'" < .github/scripts/deploy.sh
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key"
