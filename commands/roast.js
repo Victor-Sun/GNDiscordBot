@@ -2,17 +2,11 @@ const { SlashCommandBuilder } = require('discord.js');
 const OpenAI = require('openai');
 const BotSettings = require('../models/BotSettings');
 const config = require('../config.js');
+const { buildRoastPrompt, rememberRoast } = require('../helpers/roastPrompt');
 const { messages, commandName } = require('../strings');
 
 const MODEL = 'gpt-5.6-luna';
 const DISCORD_MESSAGE_LIMIT = 2000;
-const INSTRUCTIONS = [
-    'You write roasts for a Discord server of friends who enjoy roasting each other.',
-    'Write one funny, savage but playful roast of the named person, in at most three sentences.',
-    'If details about them are given, build the roast around those. Otherwise riff on their name or on Discord and gaming habits.',
-    'Never joke about race, ethnicity, religion, gender, sexuality, disability, or self-harm.',
-    'Reply with only the roast.',
-].join(' ');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -45,6 +39,8 @@ module.exports = {
         const victim = interaction.options.getUser('user');
         const name = interaction.options.getMember('user')?.displayName ?? victim.displayName;
         const about = interaction.options.getString('about');
+        // Direct messages have no server
+        const serverId = interaction.guildId ?? interaction.channelId;
 
         await interaction.deferReply();
 
@@ -52,8 +48,7 @@ module.exports = {
             const openai = new OpenAI({ apiKey: config.OPENAI_API_KEY });
             const response = await openai.responses.create({
                 model: MODEL,
-                instructions: INSTRUCTIONS,
-                input: about ? `Name: ${name}\nDetails: ${about}` : `Name: ${name}`,
+                ...buildRoastPrompt({ name, about, serverId }),
                 max_output_tokens: 5000,
             });
             const roast = response.output_text;
@@ -62,6 +57,7 @@ module.exports = {
                 return interaction.editReply(`The AI had nothing to say about ${victim}.`);
             }
 
+            rememberRoast(serverId, roast);
             await interaction.editReply({
                 content: `${victim} ${roast}`.slice(0, DISCORD_MESSAGE_LIMIT),
                 // Keeps an @everyone in the AI's text from pinging the server
