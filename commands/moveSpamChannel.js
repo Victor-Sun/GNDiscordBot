@@ -40,6 +40,18 @@ module.exports = {
         // Fetch all guild channels so we can pick random voice channels to move to
         const channels = await interaction.member.guild.channels.fetch();
 
+        const channelIds = [];
+        for (const channel of channels.values()) {
+            if (channel.type === ChannelType.GuildVoice) {
+                channelIds.push(channel.id);
+            }
+        }
+
+        // With nowhere else to move users, the move loop below would never finish and would freeze the bot
+        if (channelIds.length < 2) {
+            return textChannel.send('There needs to be at least two voice channels to spam move users.');
+        }
+
         // Collect users connected to the specified voice channel only
         const connectedUserIds = [];
         targetChannel.members.forEach(member => {
@@ -60,13 +72,6 @@ module.exports = {
                 moveAmount = 5;
             }
 
-            const channelIds = [];
-            for (const channel of channels.values()) {
-                if (channel.type === ChannelType.GuildVoice) {
-                    channelIds.push(channel.id);
-                }
-            }
-
             if (interaction.guild.members.cache.get(victimId).voice.channel) {
                 let moveCount = 0;
                 while (moveCount < moveAmount) {
@@ -77,7 +82,13 @@ module.exports = {
                             const randomChannelId = channelIds[randomChannelIndex];
 
                             if (randomChannelId !== member.voice.channelId) {
-                                await member.voice.setChannel(randomChannelId);
+                                try {
+                                    await member.voice.setChannel(randomChannelId);
+                                } catch (err) {
+                                    // e.g. missing permissions, or the user left mid-move
+                                    console.error(`Failed to move ${member.user?.tag || victimId}:`, err);
+                                    break;
+                                }
                                 moveCount++;
                             }
                         } else {
