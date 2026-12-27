@@ -7,12 +7,15 @@ module.exports = {
         moveSpamSlow: "moveSpamSlow",
         disconnectAll: "disconnectAll",
         disconnectChannel: "disconnectChannel",
+        randomDisconnect: "randomDisconnect",
+        roast: "roast",
         shouldBeDisconnected: "shouldBeDisconnectedCommand"
     },
     messages: {
         commandDisabled: "Command currently disabled",
         commandReceived: "Command received",
         needTwoVoiceChannels: "There needs to be at least two voice channels to spam move users.",
+        joinVoiceFirst: "You need to be in a voice channel to use this.",
         everyoneGivenAids: "Everyone has been given Aids! ඞ",
         permissionDenied: "You don't have permissions to run this command!",
         permissionAdded: "Permission Added",
