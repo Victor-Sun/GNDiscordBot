@@ -183,6 +183,7 @@ async function findTrack(query) {
 }
 
 // Streams a track from findTrack as raw 48 kHz stereo audio, so its volume can change while it plays.
+// `started` resolves with true once there is audio to play, or false if there won't be any.
 // `done` resolves with an error message if it failed, or null.
 async function streamTrack(track) {
     const ytDlp = await getYtDlp();
@@ -231,10 +232,16 @@ async function streamTrack(track) {
         return readError(download.stderr) ?? 'the audio could not be read';
     });
 
+    const started = new Promise(resolve => {
+        // 'readable' also fires at the end of an empty stream
+        decoder.stdout.once('readable', () => resolve(decoder.stdout.readableLength > 0));
+        decoder.stdout.once('close', () => resolve(false));
+    });
+
     downloader.stdin.end(JSON.stringify(track.info));
     downloader.stdout.pipe(buffer).pipe(decoder.stdin);
 
-    return { stream: decoder.stdout, stop, done };
+    return { stream: decoder.stdout, stop, started, done };
 }
 
 module.exports = { MusicError, getYtDlp, findTrack, streamTrack };

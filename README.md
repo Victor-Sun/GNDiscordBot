@@ -24,7 +24,7 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 - `/spammoveslow <user> <amount>` – Like `/spammove`, but spaces the moves out evenly using the rate limit Discord sends back (about one per second, max 10 moves).
 
 ### Music
-- `/play <song>` – Plays a song from YouTube in your voice channel. Takes a link or words to search for. If something is already playing, the song is added to the queue.
+- `/play <song>` – Plays a song from YouTube in your voice channel. Takes a link or words to search for. If something is already playing, the song is added to the queue. Shows a loading bar until the song starts.
 - `/skip` – Skips the current song.
 - `/volume <percent>` – Changes the volume for everyone, from 0 to 100. It starts at 30 and goes back to that when the bot restarts.
 - `/stop` – Stops the music, clears the queue and leaves the voice channel.
