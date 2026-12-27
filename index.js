@@ -4,6 +4,7 @@ const config = require('./config.js');
 const ensureBotSettings = require('./helpers/ensureBotSettings');
 const logMoveRateLimits = require('./helpers/logMoveRateLimits');
 const { trackMoveRateLimits } = require('./helpers/movePacing');
+const { getYtDlp } = require('./helpers/ytDlp');
 
 const client = new Client({
     intents: [
@@ -27,6 +28,9 @@ require('./config/Database');
         console.error('Failed to ensure default BotSettings on startup:', err);
     }
 })();
+
+// Download yt-dlp now, so the first /play doesn't have to wait for it
+getYtDlp().catch(err => console.error('Failed to set up music playback:', err));
 
 const commandFiles = fs.readdirSync('./commands').filter(file => file.endsWith('.js'));
 const commands = [];

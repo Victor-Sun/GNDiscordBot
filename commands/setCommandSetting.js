@@ -23,6 +23,7 @@ module.exports = {
                 { name: 'randomdcall', value: commandName.randomDisconnectAll },
                 { name: 'randomdcchannel', value: commandName.randomDisconnectChannel },
                 { name: 'roast', value: commandName.roast },
+                { name: 'play', value: commandName.play },
             )
         )
         .addIntegerOption(option => option

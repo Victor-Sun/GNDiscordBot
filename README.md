@@ -23,6 +23,17 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 - `/spammovechannel <channel> <amount>` – Randomly moves all users in a specific voice channel multiple times.
 - `/spammoveslow <user> <amount>` – Like `/spammove`, but spaces the moves out evenly using the rate limit Discord sends back (about one per second, max 10 moves).
 
+### Music
+- `/play <song>` – Plays a song from YouTube in your voice channel. Takes a link or words to search for. If something is already playing, the song is added to the queue.
+- `/skip` – Skips the current song.
+- `/stop` – Stops the music, clears the queue and leaves the voice channel.
+
+While a song plays, the bot shows a "Now playing" message with the next songs and buttons to pause or resume, skip and stop. The buttons and commands only work for people in the bot's voice channel.
+
+The bot leaves by itself when the queue is finished or everyone has left the channel.
+
+Music needs Node 22.12 or newer, and the bot needs the Connect and Speak permissions. The bot downloads the latest [yt-dlp](https://github.com/yt-dlp/yt-dlp) into `bin/` when it starts and checks for a newer version once a day. ffmpeg comes with `npm install`.
+
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).
 - `/setbotpermission <permissionname> <user> <permissionbool>` – Grants or revokes bot permissions for a user.
