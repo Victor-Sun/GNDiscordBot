@@ -1,0 +1,210 @@
+const { spawn, execFile } = require('child_process');
+const { createHash } = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { PassThrough } = require('stream');
+const { promisify } = require('util');
+const ffmpegPath = require('ffmpeg-static');
+
+const run = promisify(execFile);
+
+const RELEASE_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download';
+const BIN_DIR = path.join(__dirname, '..', 'bin');
+const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
+const LOOKUP_TIMEOUT_MS = 60 * 1000;
+// Holds about 15 minutes of encoded audio, so a slow download doesn't cause gaps
+const AUDIO_BUFFER_BYTES = 16 * 1024 * 1024;
+
+const COMMON_ARGS = [
+    '--ignore-config',
+    '--no-playlist',
+    // Only YouTube, so nobody can point the bot at other sites or its own network
+    '--use-extractors', 'youtube,youtube:search',
+    // YouTube needs a JavaScript runtime (Node 22 or newer), so use the bot's own
+    '--js-runtimes', `node:${process.execPath}`,
+    '--format', 'bestaudio/best',
+];
+
+// An error whose message can be shown to the person who used the command
+class MusicError extends Error {}
+
+function releaseFileName() {
+    const names = {
+        'win32-x64': 'yt-dlp.exe',
+        'win32-arm64': 'yt-dlp_arm64.exe',
+        'linux-x64': 'yt-dlp_linux',
+        'linux-arm64': 'yt-dlp_linux_aarch64',
+        'darwin-x64': 'yt-dlp_macos',
+        'darwin-arm64': 'yt-dlp_macos',
+    };
+    const name = names[`${process.platform}-${process.arch}`];
+    if (!name) {
+        throw new Error(`No yt-dlp download for ${process.platform}-${process.arch}`);
+    }
+    return name;
+}
+
+async function download(url) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5 * 60 * 1000) });
+    if (!response.ok) {
+        throw new Error(`Failed to download ${url} (${response.status})`);
+    }
+    return Buffer.from(await response.arrayBuffer());
+}
+
+function sha256(buffer) {
+    return createHash('sha256').update(buffer).digest('hex');
+}
+
+// Downloads the latest yt-dlp release unless `file` already is that release
+async function updateYtDlp(file, name) {
+    const sums = (await download(`${RELEASE_URL}/SHA2-256SUMS`)).toString();
+    const expected = sums.split('\n').map(line => line.trim().split(/\s+/)).find(([, n]) => n === name)?.[0];
+    if (!expected) {
+        throw new Error(`${name} is missing from the yt-dlp release`);
+    }
+    if (fs.existsSync(file) && sha256(await fs.promises.readFile(file)) === expected) return;
+
+    const binary = await download(`${RELEASE_URL}/${name}`);
+    if (sha256(binary) !== expected) {
+        throw new Error('The yt-dlp download is corrupt');
+    }
+    await fs.promises.mkdir(BIN_DIR, { recursive: true });
+    await fs.promises.writeFile(`${file}.new`, binary, { mode: 0o755 });
+    await fs.promises.rename(`${file}.new`, file);
+    console.log('Downloaded the latest yt-dlp.');
+}
+
+async function prepareTools() {
+    // npm 12 and newer skip the install script that downloads ffmpeg
+    if (!fs.existsSync(ffmpegPath)) {
+        await run(process.execPath, [require.resolve('ffmpeg-static/install.js')]);
+    }
+
+    const name = releaseFileName();
+    const file = path.join(BIN_DIR, name);
+    try {
+        await updateYtDlp(file, name);
+    } catch (err) {
+        if (!fs.existsSync(file)) throw err;
+        console.error('Failed to update yt-dlp, using the current version:', err);
+    }
+    return file;
+}
+
+let prepared = null;
+let preparedAt = 0;
+
+// Makes sure ffmpeg and the latest yt-dlp are there. Checks for updates once a day.
+function getYtDlp() {
+    if (!prepared || Date.now() - preparedAt > UPDATE_CHECK_MS) {
+        preparedAt = Date.now();
+        prepared = prepareTools();
+        prepared.catch(() => { prepared = null; });
+    }
+    return prepared;
+}
+
+// Turns yt-dlp's output into its first error, without the "[youtube] id:" prefix
+function readError(stderr) {
+    const line = stderr.split('\n').find(l => l.startsWith('ERROR:'));
+    return line?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/, '').slice(0, 300);
+}
+
+// Finds a video from a YouTube link or search words
+async function findTrack(query) {
+    const ytDlp = await getYtDlp();
+
+    let target = query.trim();
+    if (/^((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(target)) {
+        target = `https://${target}`;
+    }
+    if (/^https?:\/\//i.test(target)) {
+        if (!URL.canParse(target)) throw new MusicError('That link is not valid.');
+        // Links copied from a playlist or mix should play just that video
+        const url = new URL(target);
+        url.searchParams.delete('list');
+        target = url.href;
+    } else {
+        target = `ytsearch1:${target}`;
+    }
+
+    let info;
+    try {
+        const { stdout } = await run(ytDlp, [...COMMON_ARGS, '--dump-single-json', '--', target], {
+            maxBuffer: 64 * 1024 * 1024,
+            timeout: LOOKUP_TIMEOUT_MS,
+            windowsHide: true,
+        });
+        info = JSON.parse(stdout);
+    } catch (err) {
+        console.error('yt-dlp lookup failed:', err.stderr || err);
+        const reason = readError(err.stderr ?? '');
+        if (reason?.startsWith('Unsupported URL') || reason?.startsWith('No suitable extractor')) {
+            throw new MusicError('Only links to a single YouTube video work.');
+        }
+        throw new MusicError(reason ? `YouTube lookup failed: ${reason}` : 'YouTube lookup failed.');
+    }
+
+    if (info._type === 'playlist') info = info.entries?.[0];
+    if (!info) throw new MusicError('No results found.');
+    if (info.is_live) throw new MusicError('Live streams are not supported.');
+
+    return {
+        title: info.title,
+        url: info.webpage_url,
+        duration: info.duration_string,
+        info,
+    };
+}
+
+// Streams a track from findTrack as Ogg Opus, the format Discord plays.
+// `done` resolves with an error message if it failed, or null.
+async function streamTrack(track) {
+    const ytDlp = await getYtDlp();
+
+    // Reusing the lookup result makes the song start sooner. yt-dlp looks it up again if it expired.
+    const downloader = spawn(ytDlp, [...COMMON_ARGS, '--quiet', '--load-info-json', '-', '--output', '-'], { windowsHide: true });
+    const encoder = spawn(ffmpegPath, [
+        '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-vn',
+        '-c:a', 'libopus', '-b:a', '128k', '-ar', '48000', '-ac', '2',
+        '-f', 'ogg', 'pipe:1',
+    ], { windowsHide: true });
+    const stream = new PassThrough({ highWaterMark: AUDIO_BUFFER_BYTES });
+
+    let stopped = false;
+    const stop = () => {
+        stopped = true;
+        downloader.stdout.destroy();
+        downloader.kill();
+        encoder.kill();
+        stream.destroy();
+    };
+
+    // Pipes break when a song is skipped. Real failures show up in the exit codes.
+    for (const pipe of [downloader.stdin, downloader.stdout, encoder.stdin, encoder.stdout, stream]) {
+        pipe.on('error', () => {});
+    }
+
+    const finished = (child) => new Promise(resolve => {
+        let stderr = '';
+        child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-10000); });
+        child.once('error', err => resolve({ code: -1, stderr: String(err) }));
+        child.once('close', code => resolve({ code, stderr }));
+    });
+    const done = Promise.all([finished(downloader), finished(encoder)]).then(([download, encode]) => {
+        if (stopped || (download.code === 0 && encode.code === 0)) return null;
+        console.error(`Failed to stream ${track.url}:`, download.stderr, encode.stderr);
+        return readError(download.stderr) ?? 'the audio could not be read';
+    });
+
+    downloader.stdin.end(JSON.stringify(track.info));
+    downloader.stdout.pipe(encoder.stdin);
+    encoder.stdout.pipe(stream);
+
+    return { stream, stop, done };
+}
+
+module.exports = { MusicError, getYtDlp, findTrack, streamTrack };

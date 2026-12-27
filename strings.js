@@ -11,6 +11,7 @@ module.exports = {
         randomDisconnectAll: "randomDisconnectAll",
         randomDisconnectChannel: "randomDisconnectChannel",
         roast: "roast",
+        play: "play",
         shouldBeDisconnected: "shouldBeDisconnectedCommand"
     },
     messages: {
@@ -18,6 +19,8 @@ module.exports = {
         commandReceived: "Command received",
         needTwoVoiceChannels: "There needs to be at least two voice channels to spam move users.",
         joinVoiceFirst: "You need to be in a voice channel to use this.",
+        nothingPlaying: "Nothing is playing.",
+        joinMusicChannel: "You need to be in the bot's voice channel to use this.",
         everyoneGivenAids: "Everyone has been given Aids! ඞ",
         permissionDenied: "You don't have permissions to run this command!",
         permissionAdded: "Permission Added",
