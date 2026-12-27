@@ -45,6 +45,11 @@ module.exports = {
                 }
             }
     
+            // With nowhere else to move the user, the move loop below would never finish and would freeze the bot
+            if (channelIds.length < 2) {
+                return textChannel.send(messages.needTwoVoiceChannels)
+            }
+
             let moveSuccess = true
 
             if (interaction.guild.members.cache.get(victimId).voice.channel) {
@@ -53,7 +58,7 @@ module.exports = {
                     if (interaction) {
                         if (interaction.guild.members.cache.get(victimId).voice.channel) {
                             const randomChannel = Math.floor(Math.random() * channelIds.length)
-                            if (randomChannel !== interaction.guild.members.cache.get(victimId).voice.channelId) {
+                            if (channelIds[randomChannel] !== interaction.guild.members.cache.get(victimId).voice.channelId) {
                                 await interaction.guild.members.cache.get(victimId).voice.setChannel(channelIds[randomChannel])
                                 moveCount++
                             }
