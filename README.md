@@ -34,6 +34,17 @@ The bot leaves by itself when the queue is finished or everyone has left the cha
 
 Music needs Node 22.12 or newer, and the bot needs the Connect and Speak permissions. The bot downloads the latest [yt-dlp](https://github.com/yt-dlp/yt-dlp) into `bin/` when it starts and checks for a newer version once a day. ffmpeg comes with `npm install`.
 
+#### YouTube cookies
+YouTube often blocks servers and asks them to "confirm you're not a bot". The way around it is to give the bot the cookies of a signed-in YouTube account. Use a spare Google account, because YouTube can ban accounts used this way.
+
+1. Open a private browser window and sign in to YouTube with the spare account.
+2. In the same tab, open `https://www.youtube.com/robots.txt`.
+3. Export the `youtube.com` cookies in Netscape format, for example with the "Get cookies.txt LOCALLY" extension (allow it in private windows first).
+4. Close the private window and don't sign out. Otherwise the cookies stop working.
+5. Save the file as `youtube-cookies.txt` in the bot's folder. No restart is needed.
+
+Treat the file like a password. Git ignores it. When the block comes back, the cookies have expired, so export them again.
+
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).
 - `/setbotpermission <permissionname> <user> <permissionbool>` – Grants or revokes bot permissions for a user.
