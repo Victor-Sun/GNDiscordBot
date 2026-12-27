@@ -20,6 +20,8 @@ module.exports = {
                 { name: 'disconnectchannel', value: commandName.disconnectChannel },
                 { name: 'disconnectuser', value: commandName.shouldBeDisconnected },
                 { name: 'randomdc', value: commandName.randomDisconnect },
+                { name: 'randomdcall', value: commandName.randomDisconnectAll },
+                { name: 'randomdcchannel', value: commandName.randomDisconnectChannel },
                 { name: 'roast', value: commandName.roast },
             )
         )

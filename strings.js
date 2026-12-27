@@ -8,6 +8,8 @@ module.exports = {
         disconnectAll: "disconnectAll",
         disconnectChannel: "disconnectChannel",
         randomDisconnect: "randomDisconnect",
+        randomDisconnectAll: "randomDisconnectAll",
+        randomDisconnectChannel: "randomDisconnectChannel",
         roast: "roast",
         shouldBeDisconnected: "shouldBeDisconnectedCommand"
     },
