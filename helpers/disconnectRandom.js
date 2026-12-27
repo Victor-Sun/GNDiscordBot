@@ -1,22 +1,30 @@
+const { setTimeout: sleep } = require('timers/promises');
 const { AttachmentBuilder } = require('discord.js');
 const BotSettings = require('../models/BotSettings');
+const { spinRouletteWheel, SPIN_MS } = require('./rouletteWheel');
 const { messages } = require('../strings');
 
-// Returns the wheel as message attachments, or none if it couldn't be drawn
-function wheelFiles(candidates, victim) {
+// Extra time for the GIF to load before the result is revealed
+const LOAD_MS = 1000;
+
+// Posts a wheel that lands on the victim and waits for it to stop
+async function showWheel(interaction, candidates, victim) {
     try {
-        // Loaded here so that a broken image package can't stop the bot from starting
-        const drawRouletteWheel = require('./rouletteWheel');
         const names = candidates.map(state => state.member?.displayName ?? 'Unknown');
-        const image = drawRouletteWheel(names, candidates.indexOf(victim));
-        return [new AttachmentBuilder(image, { name: 'roulette.png' })];
+        const gif = await spinRouletteWheel(names, candidates.indexOf(victim));
+        await interaction.editReply({
+            content: 'Spinning the wheel...',
+            files: [new AttachmentBuilder(gif, { name: 'roulette.gif' })],
+        });
     } catch (err) {
-        console.error('Failed to draw the roulette wheel:', err);
-        return [];
+        // The disconnect still works without the wheel
+        console.error('Failed to show the roulette wheel:', err);
+        return;
     }
+    await sleep(SPIN_MS + LOAD_MS);
 }
 
-// Disconnects one random person and replies with who it was and a roulette wheel.
+// Spins a roulette wheel, disconnects the person it lands on and says who it was.
 // `channelId` limits the pick to one voice channel; leave it out for the whole server.
 async function disconnectRandom(interaction, { settingName, channelId }) {
     const setting = await BotSettings.findOne({ name: settingName });
@@ -43,6 +51,11 @@ async function disconnectRandom(interaction, { settingName, channelId }) {
     const victim = candidates[Math.floor(Math.random() * candidates.length)];
 
     await interaction.deferReply();
+    await showWheel(interaction, candidates, victim);
+
+    if (!victim.channelId) {
+        return interaction.editReply(`The wheel picked <@${victim.id}>, but they already left.`);
+    }
 
     try {
         await victim.disconnect();
@@ -52,10 +65,10 @@ async function disconnectRandom(interaction, { settingName, channelId }) {
         return interaction.editReply(`Tried to disconnect <@${victim.id}>, but it didn't work.`);
     }
 
-    const content = victim.id === interaction.user.id
-        ? `<@${victim.id}> spun the wheel and disconnected themselves.`
-        : `The wheel picked <@${victim.id}>. Bye!`;
-    return interaction.editReply({ content, files: wheelFiles(candidates, victim) });
+    if (victim.id === interaction.user.id) {
+        return interaction.editReply(`<@${victim.id}> spun the wheel and disconnected themselves.`);
+    }
+    return interaction.editReply(`The wheel picked <@${victim.id}>. Bye!`);
 }
 
 module.exports = disconnectRandom;
