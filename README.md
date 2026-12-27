@@ -26,9 +26,10 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 ### Music
 - `/play <song>` – Plays a song from YouTube in your voice channel. Takes a link or words to search for. If something is already playing, the song is added to the queue.
 - `/skip` – Skips the current song.
+- `/volume <percent>` – Changes the volume for everyone, from 0 to 100. It starts at 30 and goes back to that when the bot restarts.
 - `/stop` – Stops the music, clears the queue and leaves the voice channel.
 
-While a song plays, the bot shows a "Now playing" message with the next songs and buttons to pause or resume, skip and stop. The buttons and commands only work for people in the bot's voice channel.
+While a song plays, the bot shows a "Now playing" message with the next songs and buttons to pause or resume, skip, stop and change the volume. The buttons and commands only work for people in the bot's voice channel.
 
 The bot leaves by itself when the queue is finished or everyone has left the channel.
 

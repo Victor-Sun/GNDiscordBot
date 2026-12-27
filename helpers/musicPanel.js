@@ -12,6 +12,8 @@ const buttonIds = {
     pause: 'music:pause',
     skip: 'music:skip',
     stop: 'music:stop',
+    volumeDown: 'music:volumeDown',
+    volumeUp: 'music:volumeUp',
 };
 
 function describeTrack(track) {
@@ -28,7 +30,7 @@ function describeUpNext(tracks) {
 }
 
 // The "Now playing" message with the control buttons
-function buildPanel({ track, upNext, paused }) {
+function buildPanel({ track, upNext, paused, volume }) {
     const embed = new EmbedBuilder()
         .setColor('#0099ff')
         .setAuthor({ name: paused ? 'Paused' : 'Now playing' })
@@ -37,6 +39,7 @@ function buildPanel({ track, upNext, paused }) {
         .setDescription([
             track.duration && `Length: ${track.duration}`,
             `Added by <@${track.requestedBy}>`,
+            `Volume: ${volume}%`,
             `\n**Up next**\n${describeUpNext(upNext)}`,
         ].filter(Boolean).join('\n'))
         .setThumbnail(track.thumbnail ?? null);
@@ -48,7 +51,19 @@ function buildPanel({ track, upNext, paused }) {
             .setLabel(paused ? 'Resume' : 'Pause')
             .setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId(buttonIds.skip).setEmoji('⏭️').setLabel('Skip').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(buttonIds.stop).setEmoji('⏹️').setLabel('Stop').setStyle(ButtonStyle.Danger)
+        new ButtonBuilder().setCustomId(buttonIds.stop).setEmoji('⏹️').setLabel('Stop').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder()
+            .setCustomId(buttonIds.volumeDown)
+            .setEmoji('🔉')
+            .setLabel('Quieter')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(volume <= 0),
+        new ButtonBuilder()
+            .setCustomId(buttonIds.volumeUp)
+            .setEmoji('🔊')
+            .setLabel('Louder')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(volume >= 100)
     );
 
     return { embeds: [embed], components: [buttons], allowedMentions: { parse: [] } };

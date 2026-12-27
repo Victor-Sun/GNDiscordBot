@@ -13,9 +13,14 @@ const { messages } = require('../strings');
 
 const CONNECT_TIMEOUT_MS = 20 * 1000;
 const RECONNECT_TIMEOUT_MS = 5 * 1000;
+const DEFAULT_VOLUME = 30;
+const BITRATE = 128000;
 
 // One queue per server, only while the bot is in a voice channel
 const queues = new Map();
+
+// Volume in percent for servers that changed it. Goes back to the default when the bot restarts.
+const volumes = new Map();
 
 class MusicQueue {
     constructor(voiceChannel, textChannel) {
@@ -24,11 +29,13 @@ class MusicQueue {
         this.tracks = [];
         this.current = null;
         this.audio = null;
+        this.resource = null;
         this.stopped = false;
 
         // The "Now playing" message and the track it shows
         this.panel = null;
         this.panelUpdates = Promise.resolve();
+        this.panelUpdateWaiting = false;
 
         this.player = createAudioPlayer();
         this.player.on('error', err => console.error('Music player error:', err));
@@ -90,7 +97,10 @@ class MusicQueue {
             audio.done.then(error => {
                 if (error) this.send(`Couldn't finish playing ${describeTrack(track)}: ${error}`);
             });
-            this.player.play(createAudioResource(audio.stream, { inputType: StreamType.OggOpus }));
+            this.resource = createAudioResource(audio.stream, { inputType: StreamType.Raw, inlineVolume: true });
+            this.resource.encoder.setBitrate(BITRATE);
+            this.resource.volume.setVolume(this.volume / 100);
+            this.player.play(this.resource);
             this.updatePanel();
         } catch (err) {
             console.error(`Failed to play ${track.url}:`, err);
@@ -117,6 +127,18 @@ class MusicQueue {
         return this.player.state.status === AudioPlayerStatus.Paused;
     }
 
+    get volume() {
+        return volumes.get(this.guild.id) ?? DEFAULT_VOLUME;
+    }
+
+    // Applies to the current song right away, and to later songs in this server
+    setVolume(percent) {
+        const volume = Math.min(100, Math.max(0, percent));
+        volumes.set(this.guild.id, volume);
+        this.resource?.volume.setVolume(volume / 100);
+        this.updatePanel();
+    }
+
     stop() {
         if (this.stopped) return;
         this.stopped = true;
@@ -138,8 +160,14 @@ class MusicQueue {
 
     // Updates run one at a time, so a song change can't leave two panels behind
     updatePanel() {
+        // The waiting update will show the latest state, so quick button presses don't pile up
+        if (this.panelUpdateWaiting) return;
+        this.panelUpdateWaiting = true;
         this.panelUpdates = this.panelUpdates
-            .then(() => this.renderPanel())
+            .then(() => {
+                this.panelUpdateWaiting = false;
+                return this.renderPanel();
+            })
             .catch(err => console.error('Failed to update the music panel:', err));
     }
 
@@ -154,7 +182,7 @@ class MusicQueue {
         }
         if (!track) return;
 
-        const content = buildPanel({ track, upNext: this.tracks, paused: this.isPaused() });
+        const content = buildPanel({ track, upNext: this.tracks, paused: this.isPaused(), volume: this.volume });
         if (this.panel) {
             await this.panel.message.edit(content);
         } else {
