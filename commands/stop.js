@@ -1,21 +1,17 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { getQueue, getQueueChannelId } = require('../helpers/musicQueue');
-const { messages } = require('../strings');
+const { getControlError, getQueue } = require('../helpers/musicQueue');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('stop')
         .setDescription('Stop the music, clear the queue and leave the voice channel'),
     async execute(interaction) {
-        const queue = getQueue(interaction.guildId);
-        if (!queue) {
-            return interaction.reply({ content: messages.nothingPlaying, ephemeral: true });
-        }
-        if (interaction.member.voice.channelId !== getQueueChannelId(queue)) {
-            return interaction.reply({ content: messages.joinMusicChannel, ephemeral: true });
+        const error = getControlError(interaction);
+        if (error) {
+            return interaction.reply({ content: error, ephemeral: true });
         }
 
-        queue.stop();
+        getQueue(interaction.guildId).stop();
         return interaction.reply('Stopped the music.');
     },
 };

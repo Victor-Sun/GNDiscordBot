@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, ChannelType, PermissionFlagsBits } = require('discord.js');
 const BotSettings = require('../models/BotSettings');
-const { describeTrack, getQueue, getQueueChannelId, playTrack } = require('../helpers/musicQueue');
+const { describeTrack } = require('../helpers/musicPanel');
+const { getQueue, getQueueChannelId, playTrack } = require('../helpers/musicQueue');
 const { MusicError, findTrack } = require('../helpers/ytDlp');
 const { messages, commandName } = require('../strings');
 
@@ -42,9 +43,10 @@ module.exports = {
 
         try {
             const track = await findTrack(interaction.options.getString('song'));
+            track.requestedBy = interaction.user.id;
             const startsNow = await playTrack(channel, interaction.channel, track);
             return await interaction.editReply({
-                content: `${startsNow ? 'Now playing' : 'Added to the queue:'} ${describeTrack(track)}\n${track.url}`,
+                content: `${startsNow ? 'Playing' : 'Added to the queue:'} ${describeTrack(track)}`,
                 allowedMentions: { parse: [] },
             });
         } catch (err) {

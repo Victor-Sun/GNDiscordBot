@@ -7,19 +7,15 @@ const {
     entersState,
     joinVoiceChannel,
 } = require('@discordjs/voice');
-const { escapeMarkdown } = require('discord.js');
+const { buildPanel, describeTrack } = require('./musicPanel');
 const { MusicError, streamTrack } = require('./ytDlp');
+const { messages } = require('../strings');
 
 const CONNECT_TIMEOUT_MS = 20 * 1000;
 const RECONNECT_TIMEOUT_MS = 5 * 1000;
 
 // One queue per server, only while the bot is in a voice channel
 const queues = new Map();
-
-function describeTrack(track) {
-    const duration = track.duration ? ` (${track.duration})` : '';
-    return `**${escapeMarkdown(track.title)}**${duration}`;
-}
 
 class MusicQueue {
     constructor(voiceChannel, textChannel) {
@@ -29,6 +25,10 @@ class MusicQueue {
         this.current = null;
         this.audio = null;
         this.stopped = false;
+
+        // The "Now playing" message and the track it shows
+        this.panel = null;
+        this.panelUpdates = Promise.resolve();
 
         this.player = createAudioPlayer();
         this.player.on('error', err => console.error('Music player error:', err));
@@ -63,7 +63,10 @@ class MusicQueue {
     // Returns true if the track starts right away, false if it has to wait its turn
     add(track) {
         this.tracks.push(track);
-        if (this.current) return false;
+        if (this.current) {
+            this.updatePanel();
+            return false;
+        }
         this.playNext();
         return true;
     }
@@ -73,7 +76,6 @@ class MusicQueue {
         this.audio?.stop();
         this.audio = null;
 
-        const announce = this.current !== null;
         const track = this.tracks.shift();
         this.current = track ?? null;
         if (!track) return this.stop();
@@ -89,7 +91,7 @@ class MusicQueue {
                 if (error) this.send(`Couldn't finish playing ${describeTrack(track)}: ${error}`);
             });
             this.player.play(createAudioResource(audio.stream, { inputType: StreamType.OggOpus }));
-            if (announce) this.send(`Now playing ${describeTrack(track)}`);
+            this.updatePanel();
         } catch (err) {
             console.error(`Failed to play ${track.url}:`, err);
             if (!this.stopped && this.current === track) this.playNext();
@@ -104,6 +106,17 @@ class MusicQueue {
         return skipped;
     }
 
+    // Returns false if there's nothing to pause yet because the song is still loading
+    togglePause() {
+        const changed = this.isPaused() ? this.player.unpause() : this.player.pause();
+        if (changed) this.updatePanel();
+        return changed;
+    }
+
+    isPaused() {
+        return this.player.state.status === AudioPlayerStatus.Paused;
+    }
+
     stop() {
         if (this.stopped) return;
         this.stopped = true;
@@ -111,9 +124,41 @@ class MusicQueue {
         this.tracks = [];
         this.current = null;
         this.audio?.stop();
+        this.audio = null;
+        this.updatePanel();
         this.player.stop(true);
         if (this.connection.state.status !== VoiceConnectionStatus.Destroyed) {
             this.connection.destroy();
+        }
+    }
+
+    isCurrentPanel(messageId) {
+        return this.panel?.message.id === messageId && this.panel.track === this.current;
+    }
+
+    // Updates run one at a time, so a song change can't leave two panels behind
+    updatePanel() {
+        this.panelUpdates = this.panelUpdates
+            .then(() => this.renderPanel())
+            .catch(err => console.error('Failed to update the music panel:', err));
+    }
+
+    async renderPanel() {
+        const track = this.audio ? this.current : null;
+
+        // Each song gets a new message, so the controls stay near the bottom of the chat
+        if (this.panel && this.panel.track !== track) {
+            const { message } = this.panel;
+            this.panel = null;
+            await message.delete().catch(err => console.error('Failed to delete the music panel:', err));
+        }
+        if (!track) return;
+
+        const content = buildPanel({ track, upNext: this.tracks, paused: this.isPaused() });
+        if (this.panel) {
+            await this.panel.message.edit(content);
+        } else {
+            this.panel = { track, message: await this.textChannel.send(content) };
         }
     }
 
@@ -130,6 +175,14 @@ function getQueue(guildId) {
 // The voice channel the bot is playing in. It can change when someone moves the bot.
 function getQueueChannelId(queue) {
     return queue.connection.joinConfig.channelId;
+}
+
+// Why this person can't control the music, or null if they can
+function getControlError(interaction) {
+    const queue = getQueue(interaction.guildId);
+    if (!queue) return messages.nothingPlaying;
+    if (interaction.member.voice.channelId !== getQueueChannelId(queue)) return messages.joinMusicChannel;
+    return null;
 }
 
 // Plays a track in a voice channel, or adds it to what's already playing there
@@ -152,4 +205,4 @@ async function playTrack(voiceChannel, textChannel, track) {
     return startsNow;
 }
 
-module.exports = { describeTrack, getQueue, getQueueChannelId, playTrack };
+module.exports = { getControlError, getQueue, getQueueChannelId, playTrack };

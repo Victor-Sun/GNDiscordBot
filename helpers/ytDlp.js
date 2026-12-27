@@ -154,6 +154,7 @@ async function findTrack(query) {
         title: info.title,
         url: info.webpage_url,
         duration: info.duration_string,
+        thumbnail: info.thumbnail,
         info,
     };
 }

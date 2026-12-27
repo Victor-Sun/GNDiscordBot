@@ -1,21 +1,18 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { describeTrack, getQueue, getQueueChannelId } = require('../helpers/musicQueue');
-const { messages } = require('../strings');
+const { describeTrack } = require('../helpers/musicPanel');
+const { getControlError, getQueue } = require('../helpers/musicQueue');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('skip')
         .setDescription('Skip the song that is playing'),
     async execute(interaction) {
-        const queue = getQueue(interaction.guildId);
-        if (!queue) {
-            return interaction.reply({ content: messages.nothingPlaying, ephemeral: true });
-        }
-        if (interaction.member.voice.channelId !== getQueueChannelId(queue)) {
-            return interaction.reply({ content: messages.joinMusicChannel, ephemeral: true });
+        const error = getControlError(interaction);
+        if (error) {
+            return interaction.reply({ content: error, ephemeral: true });
         }
 
-        const skipped = queue.skip();
+        const skipped = getQueue(interaction.guildId).skip();
         return interaction.reply({ content: `Skipped ${describeTrack(skipped)}`, allowedMentions: { parse: [] } });
     },
 };
