@@ -1,10 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const BotSettings = require('../models/BotSettings');
-const { createCooldown } = require('../helpers/cooldown');
 const { messages, commandName } = require('../strings');
-
-// Shared by the whole server, so a group can't take turns emptying a channel
-const startCooldown = createCooldown(30 * 1000);
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -19,14 +15,6 @@ module.exports = {
         const channel = interaction.member?.voice?.channel;
         if (!channel) {
             return interaction.reply({ content: messages.joinVoiceFirst, ephemeral: true });
-        }
-
-        const secondsLeft = startCooldown(interaction.guildId);
-        if (secondsLeft) {
-            return interaction.reply({
-                content: `Someone just got disconnected. Try again in ${secondsLeft}s.`,
-                ephemeral: true,
-            });
         }
 
         // The caller is always in here, so there is always someone to pick

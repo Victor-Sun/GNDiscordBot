@@ -2,7 +2,6 @@ const { SlashCommandBuilder } = require('discord.js');
 const OpenAI = require('openai');
 const BotSettings = require('../models/BotSettings');
 const config = require('../config.js');
-const { createCooldown } = require('../helpers/cooldown');
 const { messages, commandName } = require('../strings');
 
 const MODEL = 'gpt-5.6-luna';
@@ -14,9 +13,6 @@ const INSTRUCTIONS = [
     'Never joke about race, ethnicity, religion, gender, sexuality, disability, or self-harm.',
     'Reply with only the roast.',
 ].join(' ');
-
-// Per user, because every roast is a paid AI request
-const startCooldown = createCooldown(15 * 1000);
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -44,14 +40,6 @@ module.exports = {
         const setting = await BotSettings.findOne({ name: commandName.roast });
         if (setting && !setting.value) {
             return interaction.reply({ content: messages.commandDisabled, ephemeral: true });
-        }
-
-        const secondsLeft = startCooldown(interaction.user.id);
-        if (secondsLeft) {
-            return interaction.reply({
-                content: `Let the last one sink in. Try again in ${secondsLeft}s.`,
-                ephemeral: true,
-            });
         }
 
         const victim = interaction.options.getUser('user');
