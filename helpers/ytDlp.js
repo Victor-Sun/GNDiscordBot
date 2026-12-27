@@ -1,6 +1,7 @@
 const { spawn, execFile } = require('child_process');
-const { createHash } = require('crypto');
+const { createHash, randomUUID } = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { PassThrough } = require('stream');
 const { promisify } = require('util');
@@ -10,6 +11,8 @@ const run = promisify(execFile);
 
 const RELEASE_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download';
 const BIN_DIR = path.join(__dirname, '..', 'bin');
+// Optional. Needed where YouTube asks to "confirm you're not a bot", see the README.
+const COOKIES_FILE = path.join(__dirname, '..', 'youtube-cookies.txt');
 const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 60 * 1000;
 // Holds about 15 minutes of encoded audio, so a slow download doesn't cause gaps
@@ -105,9 +108,26 @@ function getYtDlp() {
     return prepared;
 }
 
+// Returns the yt-dlp arguments for the cookies file, if there is one, and a function that cleans up.
+// yt-dlp writes to the file it's given, so each run gets its own copy to keep the original intact.
+async function prepareCookies() {
+    if (!fs.existsSync(COOKIES_FILE)) return { args: [], cleanUp: () => {} };
+
+    const copy = path.join(os.tmpdir(), `youtube-cookies-${randomUUID()}.txt`);
+    await fs.promises.writeFile(copy, await fs.promises.readFile(COOKIES_FILE), { mode: 0o600 });
+    return {
+        args: ['--cookies', copy],
+        cleanUp: () => fs.promises.rm(copy, { force: true })
+            .catch(err => console.error('Failed to delete the copy of the YouTube cookies:', err)),
+    };
+}
+
 // Turns yt-dlp's output into its first error, without the "[youtube] id:" prefix
 function readError(stderr) {
     const line = stderr.split('\n').find(l => l.startsWith('ERROR:'));
+    if (line?.includes('not a bot')) {
+        return 'YouTube is blocking the bot\'s server. Its YouTube cookies need to be added or renewed (see the README).';
+    }
     return line?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/, '').slice(0, 300);
 }
 
@@ -129,9 +149,10 @@ async function findTrack(query) {
         target = `ytsearch1:${target}`;
     }
 
+    const cookies = await prepareCookies();
     let info;
     try {
-        const { stdout } = await run(ytDlp, [...COMMON_ARGS, '--dump-single-json', '--', target], {
+        const { stdout } = await run(ytDlp, [...COMMON_ARGS, ...cookies.args, '--dump-single-json', '--', target], {
             maxBuffer: 64 * 1024 * 1024,
             timeout: LOOKUP_TIMEOUT_MS,
             windowsHide: true,
@@ -144,6 +165,8 @@ async function findTrack(query) {
             throw new MusicError('Only links to a single YouTube video work.');
         }
         throw new MusicError(reason ? `YouTube lookup failed: ${reason}` : 'YouTube lookup failed.');
+    } finally {
+        await cookies.cleanUp();
     }
 
     if (info._type === 'playlist') info = info.entries?.[0];
@@ -163,9 +186,13 @@ async function findTrack(query) {
 // `done` resolves with an error message if it failed, or null.
 async function streamTrack(track) {
     const ytDlp = await getYtDlp();
+    const cookies = await prepareCookies();
 
     // Reusing the lookup result makes the song start sooner. yt-dlp looks it up again if it expired.
-    const downloader = spawn(ytDlp, [...COMMON_ARGS, '--quiet', '--load-info-json', '-', '--output', '-'], { windowsHide: true });
+    const downloader = spawn(ytDlp, [
+        ...COMMON_ARGS, ...cookies.args,
+        '--quiet', '--load-info-json', '-', '--output', '-',
+    ], { windowsHide: true });
     const encoder = spawn(ffmpegPath, [
         '-loglevel', 'error',
         '-i', 'pipe:0',
@@ -195,7 +222,9 @@ async function streamTrack(track) {
         child.once('error', err => resolve({ code: -1, stderr: String(err) }));
         child.once('close', code => resolve({ code, stderr }));
     });
-    const done = Promise.all([finished(downloader), finished(encoder)]).then(([download, encode]) => {
+    const downloaded = finished(downloader);
+    downloaded.then(cookies.cleanUp);
+    const done = Promise.all([downloaded, finished(encoder)]).then(([download, encode]) => {
         if (stopped || (download.code === 0 && encode.code === 0)) return null;
         console.error(`Failed to stream ${track.url}:`, download.stderr, encode.stderr);
         return readError(download.stderr) ?? 'the audio could not be read';

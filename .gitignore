@@ -1,6 +1,7 @@
 .env
 node_modules
 bin/
+youtube-cookies*.txt
 *.log
 package-lock.json
 data.sqlite
