@@ -15,7 +15,7 @@ module.exports = {
                 { name: 'spammove', value: commandName.moveSpam },
                 { name: 'spammoveall', value: commandName.moveSpamAll },
                 { name: 'spammovechannel', value: commandName.moveSpamChannel },
-                { name: 'spammovepaced', value: commandName.moveSpamPaced },
+                { name: 'spammoveslow', value: commandName.moveSpamSlow },
                 { name: 'disconnectall', value: commandName.disconnectAll },
                 { name: 'disconnectchannel', value: commandName.disconnectChannel },
                 { name: 'disconnectuser', value: commandName.shouldBeDisconnected },

@@ -18,7 +18,7 @@ Simple Discord bot that integrates various utilities, moderation helpers, and a 
 - `/spammove <user> <amount>` – Randomly moves a single user between voice channels multiple times.
 - `/spammoveall <amount>` – Randomly moves all connected users between voice channels multiple times.
 - `/spammovechannel <channel> <amount>` – Randomly moves all users in a specific voice channel multiple times.
-- `/spammovepaced <user> <amount>` – Like `/spammove`, but spaces the moves out evenly using the rate limit Discord sends back (about one per second, max 10 moves).
+- `/spammoveslow <user> <amount>` – Like `/spammove`, but spaces the moves out evenly using the rate limit Discord sends back (about one per second, max 10 moves).
 
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).

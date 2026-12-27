@@ -7,7 +7,7 @@ const MAX_MOVES = 10;
 
 module.exports = {
 	data: new SlashCommandBuilder()
-        .setName('spammovepaced')
+        .setName('spammoveslow')
         .setDescription('Spam move user at a steady pace instead of in a burst')
         .addUserOption(option => option
             .setName('user')
@@ -26,13 +26,13 @@ module.exports = {
         await interaction.deferReply();
 
         // BotSettings gate
-        let moveSpamPacedSetting = await BotSettings.findOne({ name: commandName.moveSpamPaced });
-        if (!moveSpamPacedSetting) {
-            await BotSettings.insertMany({ name: commandName.moveSpamPaced, value: true });
-            moveSpamPacedSetting = await BotSettings.findOne({ name: commandName.moveSpamPaced });
+        let moveSpamSlowSetting = await BotSettings.findOne({ name: commandName.moveSpamSlow });
+        if (!moveSpamSlowSetting) {
+            await BotSettings.insertMany({ name: commandName.moveSpamSlow, value: true });
+            moveSpamSlowSetting = await BotSettings.findOne({ name: commandName.moveSpamSlow });
         }
 
-        if (!moveSpamPacedSetting.value) {
+        if (!moveSpamSlowSetting.value) {
             return interaction.editReply(messages.commandDisabled);
         }
 
