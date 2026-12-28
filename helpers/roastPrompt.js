@@ -53,7 +53,6 @@ const INSTRUCTIONS = [
     'Do not use "the confidence of X and the skill of Y" or any similar comparison.',
     'Do not mention bosses, NPCs, tutorials, Wi-Fi or autocorrect unless the topic or details call for it.',
     'If recent roasts are listed, share no jokes, imagery, openings or sentence structure with them.',
-    'Never joke about race, ethnicity, religion, gender, sexuality, disability, or self-harm.',
     'Reply with only the roast.',
 ].join(' ');
 
