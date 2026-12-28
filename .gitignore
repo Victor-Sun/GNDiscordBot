@@ -2,6 +2,7 @@
 node_modules
 bin/
 youtube-cookies*.txt
+cookie-browser/
 *.log
 package-lock.json
 data.sqlite

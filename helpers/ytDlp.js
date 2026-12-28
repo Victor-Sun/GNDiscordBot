@@ -13,6 +13,8 @@ const RELEASE_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download';
 const BIN_DIR = path.join(__dirname, '..', 'bin');
 // Optional. Needed where YouTube asks to "confirm you're not a bot", see the README.
 const COOKIES_FILE = path.join(__dirname, '..', 'youtube-cookies.txt');
+// The first YouTube video, which is unlikely to go away
+const TEST_VIDEO_URL = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 60 * 1000;
 // Holds about 15 minutes of downloaded audio, so a slow connection doesn't cause gaps
@@ -110,11 +112,11 @@ function getYtDlp() {
 
 // Returns the yt-dlp arguments for the cookies file, if there is one, and a function that cleans up.
 // yt-dlp writes to the file it's given, so each run gets its own copy to keep the original intact.
-async function prepareCookies() {
-    if (!fs.existsSync(COOKIES_FILE)) return { args: [], cleanUp: () => {} };
+async function prepareCookies(file = COOKIES_FILE) {
+    if (!fs.existsSync(file)) return { args: [], cleanUp: () => {} };
 
     const copy = path.join(os.tmpdir(), `youtube-cookies-${randomUUID()}.txt`);
-    await fs.promises.writeFile(copy, await fs.promises.readFile(COOKIES_FILE), { mode: 0o600 });
+    await fs.promises.writeFile(copy, await fs.promises.readFile(file), { mode: 0o600 });
     return {
         args: ['--cookies', copy],
         cleanUp: () => fs.promises.rm(copy, { force: true })
@@ -129,6 +131,26 @@ function readError(stderr) {
         return 'YouTube is blocking the bot\'s server. Its YouTube cookies need to be added or renewed (see the README).';
     }
     return line?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/, '').slice(0, 300);
+}
+
+// Throws if YouTube refuses the cookies in `file`, or no longer sees them as signed in
+async function testCookies(file) {
+    const ytDlp = await getYtDlp();
+    const cookies = await prepareCookies(file);
+    try {
+        const { stderr } = await run(ytDlp, [...COMMON_ARGS, ...cookies.args, '--simulate', '--', TEST_VIDEO_URL], {
+            timeout: LOOKUP_TIMEOUT_MS,
+            windowsHide: true,
+        });
+        if (stderr.includes('cookies are no longer valid')) {
+            throw new Error('YouTube no longer accepts the login. Export the cookies by hand again, see the README.');
+        }
+    } catch (err) {
+        if (err.stderr === undefined) throw err;
+        throw new Error(`The test lookup failed: ${readError(err.stderr) ?? err.message}`);
+    } finally {
+        await cookies.cleanUp();
+    }
 }
 
 // Finds a video from a YouTube link or search words
@@ -244,4 +266,4 @@ async function streamTrack(track) {
     return { stream: decoder.stdout, stop, started, done };
 }
 
-module.exports = { MusicError, getYtDlp, findTrack, streamTrack };
+module.exports = { COOKIES_FILE, MusicError, getYtDlp, testCookies, findTrack, streamTrack };
