@@ -4,6 +4,7 @@ const config = require('./config.js');
 const ensureBotSettings = require('./helpers/ensureBotSettings');
 const logMoveRateLimits = require('./helpers/logMoveRateLimits');
 const { trackMoveRateLimits } = require('./helpers/movePacing');
+const { keepCookiesFresh } = require('./helpers/youtubeCookies');
 const { getYtDlp } = require('./helpers/ytDlp');
 
 const client = new Client({
@@ -31,6 +32,7 @@ require('./config/Database');
 
 // Download yt-dlp now, so the first /play doesn't have to wait for it
 getYtDlp().catch(err => console.error('Failed to set up music playback:', err));
+keepCookiesFresh();
 
 const commandFiles = fs.readdirSync('./commands').filter(file => file.endsWith('.js'));
 const commands = [];
