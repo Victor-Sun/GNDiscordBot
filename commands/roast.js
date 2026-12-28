@@ -18,8 +18,8 @@ module.exports = {
             .setRequired(true)
         )
         .addStringOption(option => option
-            .setName('about')
-            .setDescription('Something to roast them about, e.g. "always dies first"')
+            .setName('topic')
+            .setDescription('Topic for the roast, random if left empty, e.g. "always dies first"')
             .setMaxLength(300)
             .setRequired(false)
         ),
@@ -38,7 +38,7 @@ module.exports = {
 
         const victim = interaction.options.getUser('user');
         const name = interaction.options.getMember('user')?.displayName ?? victim.displayName;
-        const about = interaction.options.getString('about');
+        const topic = interaction.options.getString('topic');
         // Direct messages have no server
         const serverId = interaction.guildId ?? interaction.channelId;
 
@@ -48,7 +48,7 @@ module.exports = {
             const openai = new OpenAI({ apiKey: config.OPENAI_API_KEY });
             const response = await openai.responses.create({
                 model: MODEL,
-                ...buildRoastPrompt({ name, about, serverId }),
+                ...buildRoastPrompt({ name, topic, serverId }),
                 max_output_tokens: 5000,
             });
             const roast = response.output_text;

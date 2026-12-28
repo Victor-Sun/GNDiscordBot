@@ -73,12 +73,12 @@ function createShuffler(items) {
 const nextStyle = createShuffler(STYLES);
 const nextTopic = createShuffler(TOPICS);
 
-// `about` replaces the random topic. `serverId` decides which recent roasts to avoid.
-function buildRoastPrompt({ name, about, serverId }) {
+// `topic` replaces the random topic. `serverId` decides which recent roasts to avoid.
+function buildRoastPrompt({ name, topic, serverId }) {
     const lines = [
         `Name: ${name}`,
         `Style: ${nextStyle()}`,
-        `Topic: ${about ?? nextTopic()}`,
+        `Topic: ${topic ?? nextTopic()}`,
     ];
 
     const recent = recentRoasts.get(serverId) ?? [];

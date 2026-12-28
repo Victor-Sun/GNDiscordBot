@@ -86,7 +86,7 @@ Treat the file like a password: anyone who has it can use the account. Don't sha
 - `/addtoputio <magnetlink>` – Adds a torrent magnet link to your Put.io account.
 
 ### AI
-- `/roast <user> [about]` – Writes an AI roast of a user, optionally about something specific. Needs `OPENAI_API_KEY`.
+- `/roast <user> [topic]` – Writes an AI roast of a user. Picks a random topic if you leave it out. Needs `OPENAI_API_KEY`.
 
 ### Games
 - `/rollphasmo` – Starts a Phasmophobia roulette that rolls random items using interactive buttons.
