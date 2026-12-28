@@ -36,15 +36,32 @@ The bot leaves by itself when the queue is finished or everyone has left the cha
 Music needs Node 22.12 or newer, and the bot needs the Connect and Speak permissions. The bot downloads the latest [yt-dlp](https://github.com/yt-dlp/yt-dlp) into `bin/` when it starts and checks for a newer version once a day. ffmpeg comes with `npm install`.
 
 #### YouTube cookies
-YouTube often blocks servers and asks them to "confirm you're not a bot". The way around it is to give the bot the cookies of a signed-in YouTube account. Use a spare Google account, because YouTube can ban accounts used this way.
+YouTube often blocks servers and asks them to "confirm you're not a bot". The way around it is to give the bot the cookies of a signed-in YouTube account, in a file called `youtube-cookies.txt` in the bot's folder.
 
-1. Open a private browser window and sign in to YouTube with the spare account.
-2. In the same tab, open `https://www.youtube.com/robots.txt`.
-3. Export the `youtube.com` cookies in Netscape format, for example with the "Get cookies.txt LOCALLY" extension (allow it in private windows first).
-4. Close the private window and don't sign out. Otherwise the cookies stop working.
-5. Save the file as `youtube-cookies.txt` in the bot's folder. No restart is needed.
+The cookies expire after a while, possibly within weeks. **When `/play` says "YouTube is blocking the bot's server", renew them** by following all the steps below again. The first setup works the same way.
 
-Treat the file like a password. Git ignores it. When the block comes back, the cookies have expired, so export them again.
+Before the first time:
+- Create a spare Google account. YouTube can ban accounts used this way, so don't use your own.
+- Install the "Get cookies.txt LOCALLY" extension ([Chrome](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc) or [Firefox](https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally)) and allow it in private windows.
+
+To add or renew the cookies:
+1. Open a new private browser window and sign in to YouTube with the spare account.
+2. In the same tab, open `https://www.youtube.com/robots.txt`. Keep it as the only tab.
+3. Click the extension and export the cookies in Netscape format. Save the file as `youtube-cookies.txt`.
+4. Close the private window **without signing out**. Signing out makes the cookies stop working.
+5. Copy the file to the bot's folder on the server, replacing the old one. From the folder you saved it in, run:
+   ```bash
+   scp youtube-cookies.txt <user>@<server>:<bot folder>/
+   ```
+   If the bot runs on your own computer, just move the file into the bot's folder.
+6. Try `/play`. The bot reads the file for every song, so it doesn't need a restart.
+7. Delete the copy on your computer if the bot runs on the server.
+
+If `/play` still fails:
+- **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
+- **"does not look like a Netscape format cookies file"** – Export again and pick the Netscape format.
+
+Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`.
 
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).
