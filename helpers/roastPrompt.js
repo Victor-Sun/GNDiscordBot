@@ -53,7 +53,6 @@ const INSTRUCTIONS = [
     'Do not use "the confidence of X and the skill of Y" or any similar comparison.',
     'Do not mention bosses, NPCs, tutorials, Wi-Fi or autocorrect unless the topic or details call for it.',
     'If recent roasts are listed, share no jokes, imagery, openings or sentence structure with them.',
-    'Never joke about race, ethnicity, religion, gender, sexuality, disability, or self-harm.',
     'Reply with only the roast.',
 ].join(' ');
 
@@ -74,12 +73,12 @@ function createShuffler(items) {
 const nextStyle = createShuffler(STYLES);
 const nextTopic = createShuffler(TOPICS);
 
-// `about` replaces the random topic. `serverId` decides which recent roasts to avoid.
-function buildRoastPrompt({ name, about, serverId }) {
+// `topic` replaces the random topic. `serverId` decides which recent roasts to avoid.
+function buildRoastPrompt({ name, topic, serverId }) {
     const lines = [
         `Name: ${name}`,
         `Style: ${nextStyle()}`,
-        `Topic: ${about ?? nextTopic()}`,
+        `Topic: ${topic ?? nextTopic()}`,
     ];
 
     const recent = recentRoasts.get(serverId) ?? [];
