@@ -44,10 +44,10 @@ YouTube can still end the login, for example if the bot is off for a while. **Wh
 
 Before the first time:
 - Create a spare Google account. YouTube can ban accounts used this way, so don't use your own.
-- Install the "Get cookies.txt LOCALLY" extension ([Chrome](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc) or [Firefox](https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally)) and allow it in private windows.
+- Install Firefox and the ["Get cookies.txt LOCALLY" extension](https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally), and allow the extension in private windows. Don't export from Chrome, Edge or Brave: they can tie the login to your computer, and then the bot can't renew it.
 
 To add or renew the cookies:
-1. Open a new private browser window and sign in to YouTube with the spare account.
+1. Open a new private window in Firefox and sign in to YouTube with the spare account.
 2. In the same tab, open `https://www.youtube.com/robots.txt`. Keep it as the only tab.
 3. Click the extension and export the cookies in Netscape format. Save the file as `youtube-cookies.txt`.
 4. Close the private window right away, **without signing out**. Signing out, or leaving YouTube open there, makes the cookies stop working.
@@ -59,8 +59,10 @@ To add or renew the cookies:
 6. Try `/play`. The bot reads the file for every song, so it doesn't need a restart.
 7. Delete the copy on your computer if the bot runs on the server.
 
+To check that renewing works, wait about 25 minutes and look for lines starting with "YouTube cookies:" in the bot's log (`pm2 logs 0 --nostream --lines 200 | grep "YouTube cookies:"`). The last one should say "renewed, and will be every 10 minutes". If it says "YouTube sent no new login", export again from Firefox.
+
 If `/play` still fails:
-- **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. The bot's log has lines starting with "YouTube cookies:" that say whether renewing works. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
+- **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
 - **"does not look like a Netscape format cookies file"** – Export again and pick the Netscape format.
 
 Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`.
