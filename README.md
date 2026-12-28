@@ -38,7 +38,9 @@ Music needs Node 22.12 or newer, and the bot needs the Connect and Speak permiss
 #### YouTube cookies
 YouTube often blocks servers and asks them to "confirm you're not a bot". The way around it is to give the bot the cookies of a signed-in YouTube account, in a file called `youtube-cookies.txt` in the bot's folder.
 
-The cookies expire after a while, possibly within weeks. **When `/play` says "YouTube is blocking the bot's server", renew them** by following all the steps below again. The first setup works the same way.
+While the bot runs, it renews the cookies every 10 minutes, like an open YouTube page does. For that to work, the login must not be used anywhere else: not in a browser, and not by a second copy of the bot. Whoever renews it first makes the other copy stop working.
+
+YouTube can still end the login, for example if the bot is off for a while. **When `/play` says "YouTube is blocking the bot's server", renew them** by following all the steps below again. The first setup works the same way.
 
 Before the first time:
 - Create a spare Google account. YouTube can ban accounts used this way, so don't use your own.
@@ -48,7 +50,7 @@ To add or renew the cookies:
 1. Open a new private browser window and sign in to YouTube with the spare account.
 2. In the same tab, open `https://www.youtube.com/robots.txt`. Keep it as the only tab.
 3. Click the extension and export the cookies in Netscape format. Save the file as `youtube-cookies.txt`.
-4. Close the private window **without signing out**. Signing out makes the cookies stop working.
+4. Close the private window right away, **without signing out**. Signing out, or leaving YouTube open there, makes the cookies stop working.
 5. Copy the file to the bot's folder on the server, replacing the old one. From the folder you saved it in, run:
    ```bash
    scp youtube-cookies.txt <user>@<server>:<bot folder>/
@@ -58,32 +60,10 @@ To add or renew the cookies:
 7. Delete the copy on your computer if the bot runs on the server.
 
 If `/play` still fails:
-- **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
+- **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. The bot's log has lines starting with "YouTube cookies:" that say whether renewing works. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
 - **"does not look like a Netscape format cookies file"** – Export again and pick the Netscape format.
 
-Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`, and the `cookie-browser/` folder below, which also holds the login.
-
-#### Automatic renewal
-On a Linux server, `scripts/renewYoutubeCookies.js` can keep the cookies fresh. It moves the login from `youtube-cookies.txt` into its own Firefox, which needs no screen, and opens YouTube there so the login gets renewed. Then it tests the new cookies with a yt-dlp lookup and replaces the file only if that works.
-
-This is experimental. YouTube can still log the account out. Then add the cookies by hand again with the steps above, and the script continues with the new login.
-
-To set it up:
-1. Add `youtube-cookies.txt` by hand with the steps above. Don't use that login anywhere else, or the copies can log each other out.
-2. In the bot's folder on the server, run the script once. It downloads Firefox into `cookie-browser/`, which doesn't need admin rights, and takes a few minutes.
-   ```bash
-   node scripts/renewYoutubeCookies.js
-   ```
-   If it says that system libraries are missing, an admin has to install them once. On Ubuntu 22.04:
-   ```bash
-   sudo apt install libgtk-3-0 libasound2 libx11-xcb1 xz-utils
-   ```
-3. When it says "Renewed youtube-cookies.txt", make it run every Monday at 5:17 (server time). From the same folder:
-   ```bash
-   (crontab -l 2>/dev/null; echo "17 5 * * 1 cd $PWD && $(command -v node) scripts/renewYoutubeCookies.js >> cookie-renewal.log 2>&1") | crontab -
-   ```
-
-Weekly runs take about 12 minutes, and the bot keeps working meanwhile. The results are in `cookie-renewal.log`. To stop the weekly runs, remove the line with `crontab -e`.
+Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`.
 
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).
