@@ -61,7 +61,29 @@ If `/play` still fails:
 - **"YouTube is blocking the bot's server"** – Check that the file is in the bot's folder with exactly that name, then export again from a new private window. If that doesn't help, sign in to the spare account in a browser and check that YouTube hasn't restricted it.
 - **"does not look like a Netscape format cookies file"** – Export again and pick the Netscape format.
 
-Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`.
+Treat the file like a password: anyone who has it can use the account. Don't share or commit it. Git ignores `youtube-cookies.txt`, and the `cookie-browser/` folder below, which also holds the login.
+
+#### Automatic renewal
+On a Linux server, `scripts/renewYoutubeCookies.js` can keep the cookies fresh. It moves the login from `youtube-cookies.txt` into its own Firefox, which needs no screen, and opens YouTube there so the login gets renewed. Then it tests the new cookies with a yt-dlp lookup and replaces the file only if that works.
+
+This is experimental. YouTube can still log the account out. Then add the cookies by hand again with the steps above, and the script continues with the new login.
+
+To set it up:
+1. Add `youtube-cookies.txt` by hand with the steps above. Don't use that login anywhere else, or the copies can log each other out.
+2. In the bot's folder on the server, run the script once. It downloads Firefox into `cookie-browser/`, which doesn't need admin rights, and takes a few minutes.
+   ```bash
+   node scripts/renewYoutubeCookies.js
+   ```
+   If it says that system libraries are missing, an admin has to install them once. On Ubuntu 22.04:
+   ```bash
+   sudo apt install libgtk-3-0 libasound2 libx11-xcb1 xz-utils
+   ```
+3. When it says "Renewed youtube-cookies.txt", make it run every Monday at 5:17 (server time). From the same folder:
+   ```bash
+   (crontab -l 2>/dev/null; echo "17 5 * * 1 cd $PWD && $(command -v node) scripts/renewYoutubeCookies.js >> cookie-renewal.log 2>&1") | crontab -
+   ```
+
+Weekly runs take about 12 minutes, and the bot keeps working meanwhile. The results are in `cookie-renewal.log`. To stop the weekly runs, remove the line with `crontab -e`.
 
 ### Bot Settings & Permissions
 - `/setcommandsetting <command> <enabled>` – Enables or disables specific bot commands (uses the `BotSettings` table).
