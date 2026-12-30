@@ -1,7 +1,7 @@
 const { InteractionContextType, SlashCommandBuilder } = require('discord.js');
 const BotPermissions = require('../models/BotPermissions');
 const RankTags = require('../models/RankTags');
-const { canSeeMembers, formatTag, syncGuild } = require('../helpers/rankTags');
+const { canSeeMembers, cleanTag, formatTag, getTags, syncGuild } = require('../helpers/rankTags');
 const { messages, permissionNames } = require('../strings');
 
 const MAX_TAG_LENGTH = 12;
@@ -16,10 +16,7 @@ async function canEditTags(userId) {
 }
 
 async function listTags(interaction) {
-    const roles = interaction.guild.roles.cache;
-    const tags = (await RankTags.find({ guildId: interaction.guildId }))
-        .filter(({ roleId }) => roles.has(roleId))
-        .sort((a, b) => roles.get(b.roleId).comparePositionTo(roles.get(a.roleId)));
+    const tags = await getTags(interaction.guild);
 
     // Discord allows 2000 characters in a message
     let list = '';
@@ -49,9 +46,8 @@ module.exports = {
             )
             .addStringOption(option => option
                 .setName('tag')
-                .setDescription('Text or emoji to show in front of their names, without brackets')
+                .setDescription('Text or emoji to show, without brackets. Leave empty to use the role\'s name')
                 .setMaxLength(MAX_TAG_LENGTH)
-                .setRequired(true)
             )
         )
         .addSubcommand(subcommand => subcommand
@@ -82,8 +78,8 @@ module.exports = {
         let result;
 
         if (subcommand === 'add') {
-            const tag = interaction.options.getString('tag').replace(/[【】]/g, '').replace(/\s+/g, ' ').trim();
-            if (!tag) return interaction.editReply('The tag can\'t be empty.');
+            // An empty tag means the role's name, so the tag follows when the role is renamed
+            const tag = cleanTag(interaction.options.getString('tag') ?? '');
             if (role.id === interaction.guildId) return interaction.editReply('Pick a role other than @everyone.');
 
             if (await RankTags.findOne(filter)) {
@@ -91,7 +87,8 @@ module.exports = {
             } else {
                 await RankTags.insertMany({ ...filter, tag });
             }
-            result = `Members with <@&${role.id}> now get the tag ${formatTag(tag)}.`;
+            const shown = (await getTags(interaction.guild)).find(({ roleId }) => roleId === role.id);
+            result = `Members with <@&${role.id}> now get the tag ${formatTag(shown.tag)}.`;
         } else {
             const { affectedRows } = await RankTags.deleteOne(filter);
             if (!affectedRows) return interaction.editReply(`<@&${role.id}> has no tag.`);
