@@ -3,9 +3,14 @@ const RankTags = require('../models/RankTags');
 const TaggedNicknames = require('../models/TaggedNicknames');
 
 const MAX_NICKNAME_LENGTH = 32;
+// Leaves at least 10 characters for the member's own name
+const MAX_ROLE_NAME_LENGTH = 20;
 const SYNC_INTERVAL = 60 * 60 * 1000;
 
 const formatTag = (tag) => `【${tag}】`;
+
+// Removes our own brackets and extra spaces
+const cleanTag = (tag) => tag.replace(/[【】]/g, '').replace(/\s+/g, ' ').trim();
 
 const canSeeMembers = (client) => client.options.intents.has(GatewayIntentBits.GuildMembers);
 
@@ -22,6 +27,18 @@ function cutToLength(text, maxLength) {
     return result.trimEnd();
 }
 
+// The server's tags, highest role first. A role saved without a tag uses its current name.
+async function getTags(guild) {
+    const roles = guild.roles.cache;
+    return (await RankTags.find({ guildId: guild.id }))
+        .filter(({ roleId }) => roles.has(roleId))
+        .sort((a, b) => roles.get(b.roleId).comparePositionTo(roles.get(a.roleId)))
+        .map(({ roleId, tag }) => {
+            const { name } = roles.get(roleId);
+            return { roleId, tag: tag || cutToLength(cleanTag(name) || name, MAX_ROLE_NAME_LENGTH) };
+        });
+}
+
 function stripTags(nickname, tags) {
     let name = nickname.trim();
     let found;
@@ -33,9 +50,7 @@ function stripTags(nickname, tags) {
 
 // The tag of the member's highest role that has one
 function findTag(member, tags) {
-    return tags
-        .filter(({ roleId }) => member.roles.cache.has(roleId))
-        .sort((a, b) => member.guild.roles.cache.get(b.roleId).comparePositionTo(member.guild.roles.cache.get(a.roleId)))[0];
+    return tags.find(({ roleId }) => member.roles.cache.has(roleId));
 }
 
 // The nickname the member would have without the bot, or null for none
@@ -53,7 +68,7 @@ const lastRenames = new Map();
 async function updateNickname(member) {
     const ids = { guildId: member.guild.id, userId: member.id };
     const key = `${ids.guildId}/${ids.userId}`;
-    const tags = await RankTags.find({ guildId: ids.guildId });
+    const tags = await getTags(member.guild);
     const saved = await TaggedNicknames.findOne(ids);
 
     const tag = findTag(member, tags);
@@ -111,7 +126,7 @@ function syncMember(member) {
 
 // Updates everyone in the server. Resolves to the members the bot couldn't rename.
 async function syncGuild(guild) {
-    const tags = await RankTags.find({ guildId: guild.id });
+    const tags = await getTags(guild);
     const saved = await TaggedNicknames.find({ guildId: guild.id });
     if (!tags.length && !saved.length) return [];
 
@@ -145,4 +160,4 @@ function startRankTags(client) {
     setInterval(() => syncAllGuilds(client), SYNC_INTERVAL);
 }
 
-module.exports = { canSeeMembers, formatTag, startRankTags, syncGuild, syncMember };
+module.exports = { canSeeMembers, cleanTag, formatTag, getTags, startRankTags, syncGuild, syncMember };
