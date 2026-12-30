@@ -89,6 +89,30 @@ async function initializeDatabase() {
         value INT NOT NULL
       );
     `);
+
+    // utf8mb4 so that tags and nicknames can contain emoji
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS RankTags (
+        _id INT AUTO_INCREMENT PRIMARY KEY,
+        guildId VARCHAR(255) NOT NULL,
+        roleId VARCHAR(255) NOT NULL,
+        tag VARCHAR(255) NOT NULL,
+        UNIQUE(guildId, roleId)
+      ) CHARACTER SET utf8mb4;
+    `);
+
+    // The nickname each tagged member had before the bot added the tag.
+    // originalNickname is NULL if they had none.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS TaggedNicknames (
+        _id INT AUTO_INCREMENT PRIMARY KEY,
+        guildId VARCHAR(255) NOT NULL,
+        userId VARCHAR(255) NOT NULL,
+        originalNickname VARCHAR(255),
+        taggedNickname VARCHAR(255) NOT NULL,
+        UNIQUE(guildId, userId)
+      ) CHARACTER SET utf8mb4;
+    `);
   } finally {
     connection.release();
   }
