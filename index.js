@@ -1,6 +1,7 @@
 const fs = require('fs');
 const { Client, GatewayIntentBits, Collection } = require('discord.js');
 const config = require('./config.js');
+const addMembersIntent = require('./helpers/addMembersIntent');
 const ensureBotSettings = require('./helpers/ensureBotSettings');
 const logMoveRateLimits = require('./helpers/logMoveRateLimits');
 const { trackMoveRateLimits } = require('./helpers/movePacing');
@@ -57,4 +58,4 @@ for (const file of eventFiles) {
     }
 }
 
-client.login(config.TOKEN);
+addMembersIntent(client, config.TOKEN).then(() => client.login(config.TOKEN));

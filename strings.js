@@ -31,6 +31,7 @@ module.exports = {
     permissionNames: {
         addIgnoreDisc: "addIgnoreDisconnect",
         editBotPerms: "editPerms",
+        editRankTags: "editRankTags",
         moveSpamAll: "moveSpamAll",
         revealSpammove: "revealSpammove"
     }
